@@ -364,7 +364,7 @@ end
 local BoxToggleBtn, BoxToggleBall = createToggleCard(EspPage, "플레이어 박스 ESP", "모든 플레이어의 위치를 상자로 표시합니다.", 1)
 local NameToggleBtn, NameToggleBall = createToggleCard(EspPage, "이름 및 거리 표시", "플레이어 머리 위에 이름과 실시간 거리를 표시합니다.", 2)
 local LineToggleBtn, LineToggleBall = createToggleCard(EspPage, "연결 선 (Tracers)", "나와 플레이어 사이를 실시간 선으로 연결합니다.", 3)
-local TeamToggleBtn, TeamToggleBall = createToggleCard(EspPage, "Team Check (팀 감지)", "같은 팀 플레이어는 ESP 및 Aimbot 대상에서 제외합니다.", 4)
+local TeamToggleBtn, TeamToggleBall = createToggleCard(EspPage, "Team Check (팀 감지)", "같은 팀 플레이어는 ESP 목록에서 제외합니다.", 4)
 local RainbowToggleBtn, RainbowToggleBall = createToggleCard(EspPage, "Rainbow ESP (무지개)", "ESP 색상을 무지개 빛으로 연출합니다.", 5)
 
 -- ==========================================
@@ -577,16 +577,18 @@ FlyKnobCorner.CornerRadius = UDim.new(1, 0)
 FlyKnobCorner.Parent = FlySliderKnob
 
 -- ==========================================
--- 3-3. FPS 페이지 아이템 (Aimbot & FOV 설정)
+-- 3-3. FPS 페이지 아이템 (Aimbot, Wall Check, Team Check, FOV & Color)
 -- ==========================================
 local AimbotToggleBtn, AimbotToggleBall = createToggleCard(FpsPage, "🎯 Aimbot (에임봇)", "활성화 시 FOV 원이 표시되고 원 안의 적을 추적합니다.", 1)
+local WallCheckToggleBtn, WallCheckToggleBall = createToggleCard(FpsPage, "🧱 Wall Check (벽 감지)", "벽이나 장애물 뒤에 가려진 플레이어는 추적하지 않습니다.", 2)
+local AimbotTeamToggleBtn, AimbotTeamToggleBall = createToggleCard(FpsPage, "🛡️ Team Check (팀 감지)", "같은 팀 플레이어는 Aimbot 추적 대상에서 제외합니다.", 3)
 
 local FovCard = Instance.new("Frame")
 FovCard.Name = "FovCard"
 FovCard.Size = UDim2.new(1, -10, 0, 100)
 FovCard.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
 FovCard.BorderSizePixel = 0
-FovCard.LayoutOrder = 2
+FovCard.LayoutOrder = 4
 FovCard.Parent = FpsPage
 
 local FovCardCorner = Instance.new("UICorner")
@@ -662,6 +664,56 @@ local FovKnobCorner = Instance.new("UICorner")
 FovKnobCorner.CornerRadius = UDim.new(1, 0)
 FovKnobCorner.Parent = FovSliderKnob
 
+-- FOV 색상 선택 카드
+local FovColorCard = Instance.new("Frame")
+FovColorCard.Name = "FovColorCard"
+FovColorCard.Size = UDim2.new(1, -10, 0, 78)
+FovColorCard.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+FovColorCard.BorderSizePixel = 0
+FovColorCard.LayoutOrder = 5
+FovColorCard.Parent = FpsPage
+
+local FovColorCorner = Instance.new("UICorner")
+FovColorCorner.CornerRadius = UDim.new(0, 6)
+FovColorCorner.Parent = FovColorCard
+
+local FovColorTitle = Instance.new("TextLabel")
+FovColorTitle.Size = UDim2.new(0.6, 0, 0, 22)
+FovColorTitle.Position = UDim2.new(0, 15, 0, 10)
+FovColorTitle.Text = "🎨 FOV 원 색상"
+FovColorTitle.TextColor3 = Color3.fromRGB(240, 240, 240)
+FovColorTitle.TextXAlignment = Enum.TextXAlignment.Left
+FovColorTitle.Font = Enum.Font.GothamBold
+FovColorTitle.TextSize = 14
+FovColorTitle.BackgroundTransparency = 1
+FovColorTitle.Parent = FovColorCard
+
+local FovColorStatusLabel = Instance.new("TextLabel")
+FovColorStatusLabel.Name = "FovColorStatusLabel"
+FovColorStatusLabel.Size = UDim2.new(0.35, 0, 0, 22)
+FovColorStatusLabel.Position = UDim2.new(0.6, 0, 0, 10)
+FovColorStatusLabel.Text = "초록"
+FovColorStatusLabel.TextColor3 = Color3.fromRGB(0, 220, 120)
+FovColorStatusLabel.TextXAlignment = Enum.TextXAlignment.Right
+FovColorStatusLabel.Font = Enum.Font.GothamBold
+FovColorStatusLabel.TextSize = 12
+FovColorStatusLabel.BackgroundTransparency = 1
+FovColorStatusLabel.Parent = FovColorCard
+
+local PaletteContainer = Instance.new("Frame")
+PaletteContainer.Name = "PaletteContainer"
+PaletteContainer.Size = UDim2.new(1, -30, 0, 26)
+PaletteContainer.Position = UDim2.new(0, 15, 0, 40)
+PaletteContainer.BackgroundTransparency = 1
+PaletteContainer.Parent = FovColorCard
+
+local PaletteLayout = Instance.new("UIListLayout")
+PaletteLayout.FillDirection = Enum.FillDirection.Horizontal
+PaletteLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+PaletteLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+PaletteLayout.Padding = UDim.new(0, 8)
+PaletteLayout.Parent = PaletteContainer
+
 -- ==========================================
 -- 4. 백엔드 변수 & Aimbot / Fly 로직
 -- ==========================================
@@ -675,10 +727,25 @@ local speedActive = false
 local noclipActive = false
 local infJumpActive = false
 local aimbotActive = false
+local wallCheckActive = false
+local aimbotTeamCheckActive = false
 
 local minFovRadius = 40
 local maxFovRadius = 300
 local fovRadius = 120
+local fovColor = Color3.fromRGB(0, 220, 120)
+local fovRainbowActive = false
+local fovHue = 0
+
+local fovColorPresets = {
+	{name = "초록", color = Color3.fromRGB(0, 220, 120), rainbow = false},
+	{name = "빨강", color = Color3.fromRGB(255, 65, 65), rainbow = false},
+	{name = "파랑", color = Color3.fromRGB(65, 155, 255), rainbow = false},
+	{name = "노랑", color = Color3.fromRGB(255, 215, 55), rainbow = false},
+	{name = "보라", color = Color3.fromRGB(175, 95, 255), rainbow = false},
+	{name = "흰색", color = Color3.fromRGB(245, 245, 245), rainbow = false},
+	{name = "레인보우", rainbow = true}
+}
 
 local infJumpConnection = nil
 local infJumpDebounce = false
@@ -718,19 +785,100 @@ end
 local function updateFovVisual()
 	FovCircle.Visible = aimbotActive
 	FovCircle.Size = UDim2.new(0, fovRadius * 2, 0, fovRadius * 2)
+	if not fovRainbowActive then
+		FovStroke.Color = fovColor
+		FovColorStatusLabel.TextColor3 = fovColor
+	end
 end
 
-local function isValidEnemy(player)
+-- 색상 프리셋 버튼 생성
+for _, preset in ipairs(fovColorPresets) do
+	local SwatchBtn = Instance.new("TextButton")
+	SwatchBtn.Name = preset.name .. "Swatch"
+	SwatchBtn.Size = preset.rainbow and UDim2.new(0, 64, 0, 24) or UDim2.new(0, 24, 0, 24)
+	SwatchBtn.BackgroundColor3 = preset.rainbow and Color3.fromRGB(40, 40, 40) or preset.color
+	SwatchBtn.Text = preset.rainbow and "🌈 Rainbow" or ""
+	SwatchBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	SwatchBtn.Font = Enum.Font.GothamBold
+	SwatchBtn.TextSize = 10
+	SwatchBtn.BorderSizePixel = 0
+	SwatchBtn.Parent = PaletteContainer
+
+	local SwatchCorner = Instance.new("UICorner")
+	SwatchCorner.CornerRadius = UDim.new(1, 0)
+	SwatchCorner.Parent = SwatchBtn
+
+	local SwatchStroke = Instance.new("UIStroke")
+	SwatchStroke.Color = Color3.fromRGB(255, 255, 255)
+	SwatchStroke.Thickness = 1
+	SwatchStroke.Transparency = 0.65
+	SwatchStroke.Parent = SwatchBtn
+
+	if preset.rainbow then
+		local gradient = Instance.new("UIGradient")
+		gradient.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 70)),
+			ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255, 210, 60)),
+			ColorSequenceKeypoint.new(0.4, Color3.fromRGB(70, 235, 130)),
+			ColorSequenceKeypoint.new(0.6, Color3.fromRGB(70, 175, 255)),
+			ColorSequenceKeypoint.new(0.8, Color3.fromRGB(175, 100, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 175))
+		})
+		gradient.Parent = SwatchBtn
+	end
+
+	SwatchBtn.MouseButton1Click:Connect(function()
+		fovRainbowActive = preset.rainbow or false
+		if preset.color then
+			fovColor = preset.color
+		end
+		FovColorStatusLabel.Text = preset.name
+		updateFovVisual()
+	end)
+end
+
+local function isVisibleFromCamera(camera, targetPart, targetCharacter)
+	if not wallCheckActive then return true end
+
+	local origin = camera.CFrame.Position
+	local direction = targetPart.Position - origin
+
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.IgnoreWater = true
+
+	local ignoreList = {}
+	if LocalPlayer.Character then
+		table.insert(ignoreList, LocalPlayer.Character)
+	end
+	if targetCharacter then
+		table.insert(ignoreList, targetCharacter)
+	end
+	rayParams.FilterDescendantsInstances = ignoreList
+
+	local result = workspace:Raycast(origin, direction, rayParams)
+	return result == nil
+end
+
+local function isValidAimbotTarget(player, camera)
 	if not player or player == LocalPlayer then return false end
-	if teamCheckActive and player.Team ~= nil and player.Team == LocalPlayer.Team then
+	if aimbotTeamCheckActive and player.Team ~= nil and player.Team == LocalPlayer.Team then
 		return false
 	end
+
 	local char = player.Character
 	if not char then return false end
+
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	if not hum or hum.Health <= 0 then return false end
+
 	local aimPart = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
 	if not aimPart then return false end
+
+	if not isVisibleFromCamera(camera, aimPart, char) then
+		return false
+	end
+
 	return true, aimPart
 end
 
@@ -741,7 +889,7 @@ local function getClosestTargetInFov(camera)
 	local shortestDist = fovRadius
 
 	for _, player in ipairs(Players:GetPlayers()) do
-		local valid, aimPart = isValidEnemy(player)
+		local valid, aimPart = isValidAimbotTarget(player, camera)
 		if valid and aimPart then
 			local screenPos, onScreen = camera:WorldToViewportPoint(aimPart.Position)
 			if onScreen and screenPos.Z > 0 then
@@ -900,7 +1048,7 @@ local function sFLY(vfly)
 					BV.Velocity = ((camera.CFrame.LookVector * (CONTROL.F + CONTROL.B)) + ((camera.CFrame * CFrame.new(CONTROL.L + CONTROL.R, (CONTROL.F + CONTROL.B + CONTROL.Q + CONTROL.E) * 0.2, 0).p) - camera.CFrame.p)) * SPEED
 					lCONTROL = {F = CONTROL.F, B = CONTROL.B, L = CONTROL.L, R = CONTROL.R}
 				elseif (CONTROL.L + CONTROL.R) == 0 and (CONTROL.F + CONTROL.B) == 0 and (CONTROL.Q + CONTROL.E) == 0 and SPEED ~= 0 then
-					BV.Velocity = ((camera.CFrame.LookVector * (lCONTROL.F + lCONTROL.B)) + ((camera.CFrame * CFrame.new(lCONTROL.L + lCONTROL.R, (lCONTROL.F + lCONTROL.B + CONTROL.Q + CONTROL.E) * 0.2, 0).p) - camera.CFrame.p)) * SPEED
+					BV.Velocity = ((camera.CFrame.LookVector * (lCONTROL.F + lCONTROL.B)) + ((camera.CFrame * CFrame.new(lCONTROL.L + lCONTROL.R, (lCONTROL.F + lCONTROL.B + lCONTROL.Q + lCONTROL.E) * 0.2, 0).p) - camera.CFrame.p)) * SPEED
 				else
 					BV.Velocity = Vector3.new(0, 0, 0)
 				end
@@ -1115,6 +1263,13 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	local myHumanoid = myChar and myChar:FindFirstChildOfClass("Humanoid")
 	local camera = workspace.CurrentCamera
 
+	if fovRainbowActive then
+		fovHue = (fovHue + deltaTime * 0.45) % 1
+		local currentFovColor = Color3.fromHSV(fovHue, 0.85, 1)
+		FovStroke.Color = currentFovColor
+		FovColorStatusLabel.TextColor3 = currentFovColor
+	end
+
 	if myHumanoid and speedActive then
 		myHumanoid.WalkSpeed = targetSpeed
 	end
@@ -1320,6 +1475,16 @@ AimbotToggleBtn.MouseButton1Click:Connect(function()
 	aimbotActive = not aimbotActive
 	animateToggle(AimbotToggleBtn, AimbotToggleBall, aimbotActive)
 	updateFovVisual()
+end)
+
+WallCheckToggleBtn.MouseButton1Click:Connect(function()
+	wallCheckActive = not wallCheckActive
+	animateToggle(WallCheckToggleBtn, WallCheckToggleBall, wallCheckActive)
+end)
+
+AimbotTeamToggleBtn.MouseButton1Click:Connect(function()
+	aimbotTeamCheckActive = not aimbotTeamCheckActive
+	animateToggle(AimbotTeamToggleBtn, AimbotTeamToggleBall, aimbotTeamCheckActive)
 end)
 
 SpeedToggleBtn.MouseButton1Click:Connect(function()
