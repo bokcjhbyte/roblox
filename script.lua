@@ -30,6 +30,32 @@ ScreenGui.Name = "RingtaScripts_Dark"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
+-- FOV 원형 오버레이 GUI
+local FovGui = Instance.new("ScreenGui")
+FovGui.Name = "RingtaScripts_FOV"
+FovGui.ResetOnSpawn = false
+FovGui.IgnoreGuiInset = true
+FovGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local FovCircle = Instance.new("Frame")
+FovCircle.Name = "FovCircle"
+FovCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+FovCircle.Position = UDim2.new(0.5, 0, 0.5, 0)
+FovCircle.Size = UDim2.new(0, 240, 0, 240)
+FovCircle.BackgroundTransparency = 1
+FovCircle.Visible = false
+FovCircle.Parent = FovGui
+
+local FovCorner = Instance.new("UICorner")
+FovCorner.CornerRadius = UDim.new(1, 0)
+FovCorner.Parent = FovCircle
+
+local FovStroke = Instance.new("UIStroke")
+FovStroke.Color = Color3.fromRGB(0, 220, 120)
+FovStroke.Thickness = 1.5
+FovStroke.Transparency = 0.2
+FovStroke.Parent = FovCircle
+
 -- 메인 프레임 (전체 창)
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
@@ -198,6 +224,7 @@ local HomeTab = createTabButton("Home", "🏠 홈", 1)
 local MainTab = createTabButton("Main", "⚡ 메인", 2)
 local EspTab = createTabButton("ESP", "👁️ ESP", 3)
 local PlayerTab = createTabButton("Player", "👤 Player", 4)
+local FpsTab = createTabButton("FPS", "🎯 FPS", 5)
 
 -- ==========================================
 -- 3. 우측 콘텐츠 영역 (페이지 시스템)
@@ -246,6 +273,7 @@ local EspPage = createPage("ESP")
 local PlayerPage = createPage("Player")
 local HomePage = createPage("Home")
 local MainPage = createPage("Main")
+local FpsPage = createPage("FPS")
 
 EspPage.Visible = true
 EspTab.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -264,6 +292,7 @@ EspTab.MouseButton1Click:Connect(function() switchTab("ESP", "👁️ ESP 설정
 PlayerTab.MouseButton1Click:Connect(function() switchTab("Player", "👤 Player 설정") end)
 HomeTab.MouseButton1Click:Connect(function() switchTab("Home", "🏠 홈") end)
 MainTab.MouseButton1Click:Connect(function() switchTab("Main", "⚡ 메인") end)
+FpsTab.MouseButton1Click:Connect(function() switchTab("FPS", "🎯 FPS 설정") end)
 
 -- 카드 생성 프레임워크
 local function createToggleCard(parentPage, title, description, layoutOrder)
@@ -335,7 +364,7 @@ end
 local BoxToggleBtn, BoxToggleBall = createToggleCard(EspPage, "플레이어 박스 ESP", "모든 플레이어의 위치를 상자로 표시합니다.", 1)
 local NameToggleBtn, NameToggleBall = createToggleCard(EspPage, "이름 및 거리 표시", "플레이어 머리 위에 이름과 실시간 거리를 표시합니다.", 2)
 local LineToggleBtn, LineToggleBall = createToggleCard(EspPage, "연결 선 (Tracers)", "나와 플레이어 사이를 실시간 선으로 연결합니다.", 3)
-local TeamToggleBtn, TeamToggleBall = createToggleCard(EspPage, "Team Check (팀 감지)", "같은 팀 플레이어는 ESP 목록에서 제외합니다.", 4)
+local TeamToggleBtn, TeamToggleBall = createToggleCard(EspPage, "Team Check (팀 감지)", "같은 팀 플레이어는 ESP 및 Aimbot 대상에서 제외합니다.", 4)
 local RainbowToggleBtn, RainbowToggleBall = createToggleCard(EspPage, "Rainbow ESP (무지개)", "ESP 색상을 무지개 빛으로 연출합니다.", 5)
 
 -- ==========================================
@@ -387,7 +416,7 @@ SpeedToggleBtn.Parent = PlayerCard
 
 local SpeedToggleCorner = Instance.new("UICorner")
 SpeedToggleCorner.CornerRadius = UDim.new(1, 0)
-SpeedToggleCorner.Parent = SpeedToggleBtn
+SpeedToggleBtn.Parent = SpeedToggleBtn
 
 local SpeedToggleBall = Instance.new("Frame")
 SpeedToggleBall.Name = "Ball"
@@ -548,7 +577,93 @@ FlyKnobCorner.CornerRadius = UDim.new(1, 0)
 FlyKnobCorner.Parent = FlySliderKnob
 
 -- ==========================================
--- 4. 백엔드 변수 & Fly 로직 (PC / Mobile 지원)
+-- 3-3. FPS 페이지 아이템 (Aimbot & FOV 설정)
+-- ==========================================
+local AimbotToggleBtn, AimbotToggleBall = createToggleCard(FpsPage, "🎯 Aimbot (에임봇)", "활성화 시 FOV 원이 표시되고 원 안의 적을 추적합니다.", 1)
+
+local FovCard = Instance.new("Frame")
+FovCard.Name = "FovCard"
+FovCard.Size = UDim2.new(1, -10, 0, 100)
+FovCard.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+FovCard.BorderSizePixel = 0
+FovCard.LayoutOrder = 2
+FovCard.Parent = FpsPage
+
+local FovCardCorner = Instance.new("UICorner")
+FovCardCorner.CornerRadius = UDim.new(0, 6)
+FovCardCorner.Parent = FovCard
+
+local FovTitle = Instance.new("TextLabel")
+FovTitle.Size = UDim2.new(0.55, 0, 0, 22)
+FovTitle.Position = UDim2.new(0, 15, 0, 10)
+FovTitle.Text = "⭕ FOV 원 크기"
+FovTitle.TextColor3 = Color3.fromRGB(240, 240, 240)
+FovTitle.TextXAlignment = Enum.TextXAlignment.Left
+FovTitle.Font = Enum.Font.GothamBold
+FovTitle.TextSize = 14
+FovTitle.BackgroundTransparency = 1
+FovTitle.Parent = FovCard
+
+local FovValLabel = Instance.new("TextLabel")
+FovValLabel.Name = "FovValLabel"
+FovValLabel.Size = UDim2.new(0.4, 0, 0, 22)
+FovValLabel.Position = UDim2.new(0.55, 0, 0, 10)
+FovValLabel.Text = "FOV: 120"
+FovValLabel.TextColor3 = Color3.fromRGB(0, 180, 90)
+FovValLabel.TextXAlignment = Enum.TextXAlignment.Right
+FovValLabel.Font = Enum.Font.GothamBold
+FovValLabel.TextSize = 13
+FovValLabel.BackgroundTransparency = 1
+FovValLabel.Parent = FovCard
+
+local FovDescLabel = Instance.new("TextLabel")
+FovDescLabel.Size = UDim2.new(0.9, 0, 0, 18)
+FovDescLabel.Position = UDim2.new(0, 15, 0, 34)
+FovDescLabel.Text = "화면 중앙 기준 조준 인식 반경(px)을 조절합니다."
+FovDescLabel.TextColor3 = Color3.fromRGB(140, 140, 140)
+FovDescLabel.TextXAlignment = Enum.TextXAlignment.Left
+FovDescLabel.Font = Enum.Font.Gotham
+FovDescLabel.TextSize = 11
+FovDescLabel.BackgroundTransparency = 1
+FovDescLabel.Parent = FovCard
+
+local FovSliderTrack = Instance.new("Frame")
+FovSliderTrack.Name = "FovSliderTrack"
+FovSliderTrack.Size = UDim2.new(1, -30, 0, 8)
+FovSliderTrack.Position = UDim2.new(0, 15, 0, 68)
+FovSliderTrack.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+FovSliderTrack.BorderSizePixel = 0
+FovSliderTrack.Parent = FovCard
+
+local FovTrackCorner = Instance.new("UICorner")
+FovTrackCorner.CornerRadius = UDim.new(1, 0)
+FovTrackCorner.Parent = FovSliderTrack
+
+local FovSliderFill = Instance.new("Frame")
+FovSliderFill.Name = "FovSliderFill"
+FovSliderFill.Size = UDim2.new(0.3, 0, 1, 0)
+FovSliderFill.BackgroundColor3 = Color3.fromRGB(0, 180, 90)
+FovSliderFill.BorderSizePixel = 0
+FovSliderFill.Parent = FovSliderTrack
+
+local FovFillCorner = Instance.new("UICorner")
+FovFillCorner.CornerRadius = UDim.new(1, 0)
+FovFillCorner.Parent = FovSliderFill
+
+local FovSliderKnob = Instance.new("ImageButton")
+FovSliderKnob.Name = "FovSliderKnob"
+FovSliderKnob.Size = UDim2.new(0, 18, 0, 18)
+FovSliderKnob.Position = UDim2.new(0.3, -9, 0.5, -9)
+FovSliderKnob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+FovSliderKnob.BorderSizePixel = 0
+FovSliderKnob.Parent = FovSliderTrack
+
+local FovKnobCorner = Instance.new("UICorner")
+FovKnobCorner.CornerRadius = UDim.new(1, 0)
+FovKnobCorner.Parent = FovSliderKnob
+
+-- ==========================================
+-- 4. 백엔드 변수 & Aimbot / Fly 로직
 -- ==========================================
 local espBoxActive = false
 local espNameActive = false
@@ -559,6 +674,11 @@ local rainbowActive = false
 local speedActive = false
 local noclipActive = false
 local infJumpActive = false
+local aimbotActive = false
+
+local minFovRadius = 40
+local maxFovRadius = 300
+local fovRadius = 120
 
 local infJumpConnection = nil
 local infJumpDebounce = false
@@ -594,6 +714,48 @@ local myAttachment = Instance.new("Attachment")
 
 local function getBaseColor()
  return Color3.fromRGB(255, 50, 50)
+end
+
+local function updateFovVisual()
+ FovCircle.Visible = aimbotActive
+ FovCircle.Size = UDim2.new(0, fovRadius * 2, 0, fovRadius * 2)
+end
+
+local function isValidEnemy(player)
+ if not player or player == LocalPlayer then return false end
+ if teamCheckActive and player.Team ~= nil and player.Team == LocalPlayer.Team then
+  return false
+ end
+ local char = player.Character
+ if not char then return false end
+ local hum = char:FindFirstChildOfClass("Humanoid")
+ if not hum or hum.Health <= 0 then return false end
+ local aimPart = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+ if not aimPart then return false end
+ return true, aimPart
+end
+
+local function getClosestTargetInFov(camera)
+ local viewportSize = camera.ViewportSize
+ local centerScreen = Vector2.new(viewportSize.X * 0.5, viewportSize.Y * 0.5)
+ local closestPart = nil
+ local shortestDist = fovRadius
+
+ for _, player in ipairs(Players:GetPlayers()) do
+  local valid, aimPart = isValidEnemy(player)
+  if valid and aimPart then
+   local screenPos, onScreen = camera:WorldToViewportPoint(aimPart.Position)
+   if onScreen and screenPos.Z > 0 then
+    local distFromCenter = (Vector2.new(screenPos.X, screenPos.Y) - centerScreen).Magnitude
+    if distFromCenter <= shortestDist then
+     shortestDist = distFromCenter
+     closestPart = aimPart
+    end
+   end
+  end
+ end
+
+ return closestPart
 end
 
 -- Mobile Fly 해제
@@ -720,7 +882,7 @@ local function sFLY(vfly)
      BV.Velocity = ((camera.CFrame.LookVector * (CONTROL.F + CONTROL.B)) + ((camera.CFrame * CFrame.new(CONTROL.L + CONTROL.R, (CONTROL.F + CONTROL.B + CONTROL.Q + CONTROL.E) * 0.2, 0).p) - camera.CFrame.p)) * SPEED
      lCONTROL = {F = CONTROL.F, B = CONTROL.B, L = CONTROL.L, R = CONTROL.R}
     elseif (CONTROL.L + CONTROL.R) == 0 and (CONTROL.F + CONTROL.B) == 0 and (CONTROL.Q + CONTROL.E) == 0 and SPEED ~= 0 then
-     BV.Velocity = ((camera.CFrame.LookVector * (lCONTROL.F + lCONTROL.B)) + ((camera.CFrame * CFrame.new(lCONTROL.L + lCONTROL.R, (lCONTROL.F + lCONTROL.B + CONTROL.Q + CONTROL.E) * 0.2, 0).p) - camera.CFrame.p)) * SPEED
+     BV.Velocity = ((camera.CFrame.LookVector * (lCONTROL.F + lCONTROL.B)) + ((camera.CFrame * CFrame.new(lCONTROL.L + lCONTROL.R, (lCONTROL.F + lCONTROL.B + lCONTROL.Q + lCONTROL.E) * 0.2, 0).p) - camera.CFrame.p)) * SPEED
     else
      BV.Velocity = Vector3.new(0, 0, 0)
     end
@@ -903,7 +1065,7 @@ local function refreshAllESP()
 end
 
 -- ==========================================
--- 6. 실시간 업데이트 및 스피드 슬라이더 로직
+-- 6. 실시간 업데이트 및 슬라이더 로직
 -- ==========================================
 local function processNoclip()
  if not noclipActive then return end
@@ -926,9 +1088,17 @@ RunService.RenderStepped:Connect(function(deltaTime)
  local myChar = LocalPlayer.Character
  local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
  local myHumanoid = myChar and myChar:FindFirstChildOfClass("Humanoid")
+ local camera = workspace.CurrentCamera
 
  if myHumanoid and speedActive then
   myHumanoid.WalkSpeed = targetSpeed
+ end
+
+ if aimbotActive and camera then
+  local targetPart = getClosestTargetInFov(camera)
+  if targetPart then
+   camera.CFrame = CFrame.lookAt(camera.CFrame.Position, targetPart.Position)
+  end
  end
 
  local currentColor = getBaseColor()
@@ -965,6 +1135,7 @@ end)
 -- 슬라이더 핸들링
 local isSliding = false
 local isFlySliding = false
+local isFovSliding = false
 
 local function updateSlider(input)
  local trackAbsPos = SliderTrack.AbsolutePosition.X
@@ -1026,10 +1197,39 @@ FlySliderKnob.InputBegan:Connect(function(input)
  end
 end)
 
+local function updateFovSlider(input)
+ local trackAbsPos = FovSliderTrack.AbsolutePosition.X
+ local trackAbsSize = FovSliderTrack.AbsoluteSize.X
+ local mouseX = input.Position.X
+
+ local scale = math.clamp((mouseX - trackAbsPos) / trackAbsSize, 0, 1)
+ FovSliderFill.Size = UDim2.new(scale, 0, 1, 0)
+ FovSliderKnob.Position = UDim2.new(scale, -9, 0.5, -9)
+
+ fovRadius = math.floor(minFovRadius + (scale * (maxFovRadius - minFovRadius)))
+ FovValLabel.Text = "FOV: " .. tostring(fovRadius)
+ updateFovVisual()
+end
+
+FovSliderTrack.InputBegan:Connect(function(input)
+ if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+  isFovSliding = true
+  updateFovSlider(input)
+ end
+end)
+
+FovSliderKnob.InputBegan:Connect(function(input)
+ if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+  isFovSliding = true
+  updateFovSlider(input)
+ end
+end)
+
 UserInputService.InputChanged:Connect(function(input)
  if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
   if isSliding then updateSlider(input)
-  elseif isFlySliding then updateFlySlider(input) end
+  elseif isFlySliding then updateFlySlider(input)
+  elseif isFovSliding then updateFovSlider(input) end
  end
 end)
 
@@ -1037,6 +1237,7 @@ UserInputService.InputEnded:Connect(function(input)
  if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
   isSliding = false
   isFlySliding = false
+  isFovSliding = false
  end
 end)
 
@@ -1088,6 +1289,12 @@ RainbowToggleBtn.MouseButton1Click:Connect(function()
   for _, b in pairs(activeBillboards) do if b and b:FindFirstChild("InfoLabel") then b.InfoLabel.TextColor3 = stdColor end end
   for _, t in pairs(activeTracers) do if t and t.Beam then t.Beam.Color = ColorSequence.new(stdColor) end end
  end
+end)
+
+AimbotToggleBtn.MouseButton1Click:Connect(function()
+ aimbotActive = not aimbotActive
+ animateToggle(AimbotToggleBtn, AimbotToggleBall, aimbotActive)
+ updateFovVisual()
 end)
 
 SpeedToggleBtn.MouseButton1Click:Connect(function()
